@@ -94,6 +94,7 @@ below their training range, and exogenous variables without stable predictive va
 |---|---|
 | `GET /forecast/all?years_ahead=10` | All models: `forecasts`, `summaries`, `metadata` |
 | `GET /forecast/prophet` · `/forecast/random-forest` · `/forecast/xgboost` · `/forecast/persistence` | Single model |
+| `GET /history` | Observed `electricity_generation` (TWh) per year from the validated dataset (since v1.3) |
 | `GET /health` | Status and per-model availability (always 200) |
 | `GET /health/live` · `GET /health/ready` | Liveness; readiness (503 until all models are loaded) |
 
@@ -107,7 +108,15 @@ Summary fields: `growth_periods` = number of annual steps (years − 1);
 values. (Before v1.1 `avg_annual_growth` was total growth divided by the number of years.)
 
 If a model fails to load, its endpoint returns 503 and `/forecast/all` returns an empty list for it,
-listed in `metadata.unavailable_models`.
+listed in `metadata.unavailable_models`. This includes a model library that cannot be loaded at all
+(e.g. a missing OpenMP runtime for XGBoost): it is imported lazily, so the rest of the API still starts.
+
+`/history` returns `observations` (`year`, `value` in TWh, oldest first) and `metadata` (`target`,
+`unit`, `region`, `source`, `first_year`, `last_year`, `n_observations`, `imputed: false`). The values
+are read from the same file the models use and validated by the same loader (consecutive years,
+target present and positive for every year), so every year is an observation; no value is filled in.
+Only the target is exposed. If the dataset cannot be loaded the endpoint returns 503; forecasts are
+unaffected.
 
 Metadata (additive in v1.2, all optional for clients):
 
@@ -143,7 +152,8 @@ The first start trains and calibrates all models (~20 s); later starts load the 
 | `POWERPULSE_MODELS_DIR` | `app/models` | Model artifact directory |
 | `POWERPULSE_SKIP_STARTUP_TRAINING` | `0` | Skip model loading at startup |
 
-The frontend dev server proxies `/forecast/*` to `http://localhost:8000`.
+The frontend dev server proxies `/forecast/*`, `/history` and `/health` to `http://localhost:8000`.
+Deployment recommendations (Docker, reverse proxy, health checks, CI/CD): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Development
 

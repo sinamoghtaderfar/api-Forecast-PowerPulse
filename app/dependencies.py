@@ -1,5 +1,6 @@
 """Shared forecasting service instances used by the API."""
 
+from app.services.history import HistoryService
 from app.services.persistence_service import PersistenceForecastService
 from app.services.prophet_service import ProphetForecastService
 from app.services.random_forest_service import RandomForestForecastService
@@ -16,3 +17,6 @@ SERVICES = {
     "xgboost": xgboost_service,
     "persistence": persistence_service,
 }
+
+# Observed target series; reads the same dataset as the forecasting services.
+history_service = HistoryService()

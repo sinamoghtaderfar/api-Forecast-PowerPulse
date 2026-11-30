@@ -177,6 +177,36 @@ class SingleForecastResponse(BaseModel):
     metadata: SingleMetadata
 
 
+class HistoricalPoint(BaseModel):
+    """One observed year of the target."""
+
+    year: int
+    value: FiniteFloat = Field(description="Observed electricity generation in TWh")
+
+
+class HistoryMetadata(BaseModel):
+    """Provenance of the observed series."""
+
+    target: str = TARGET
+    unit: str = UNIT
+    region: str
+    source: str
+    first_year: int
+    last_year: int
+    n_observations: int
+    imputed: bool = Field(
+        False,
+        description="Never true: every year is an observation from the dataset",
+    )
+
+
+class HistoryResponse(BaseModel):
+    """Response of ``/history``: the observed target series, oldest first."""
+
+    observations: list[HistoricalPoint]
+    metadata: HistoryMetadata
+
+
 class HealthResponse(BaseModel):
     """Backwards-compatible health report."""
 
