@@ -3,7 +3,7 @@ Main application file for the Germany Energy Forecast API.
 
 Initializes the FastAPI app, configures CORS, loads/trains the forecasting
 models (Prophet, Random Forest, XGBoost and the persistence benchmark) on
-startup and registers the routes.
+startup and registers the routes, including the read-only observed history.
 A model that fails to load is reported as unavailable instead of preventing
 the API from starting.
 """
@@ -20,10 +20,12 @@ from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.controllers.energy_controller import router as energy_router
+from app.controllers.history_controller import router as history_router
 
 # Service instances are re-exported for backward compatibility.
 from app.dependencies import (  # noqa: F401  # pylint: disable=unused-import
     SERVICES,
+    history_service,
     persistence_service,
     prophet_service,
     random_forest_service,
@@ -33,7 +35,7 @@ from app.schemas import HealthResponse
 
 logger = logging.getLogger(__name__)
 
-API_VERSION = "1.2.0"
+API_VERSION = "1.3.0"
 
 
 def load_models() -> None:
@@ -47,9 +49,18 @@ def load_models() -> None:
             logger.exception("%s model failed to load", service.model_name)
 
 
+def load_history() -> None:
+    """Load the observed history (cheap); a failure only affects ``/history``."""
+    try:
+        history_service.load()
+    except Exception:  # pylint: disable=broad-except
+        logger.exception("Historical data failed to load")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Prepare all models before the API starts serving requests."""
+    """Prepare the history and all models before the API serves requests."""
+    load_history()
     if not get_settings().skip_startup_training:
         load_models()
     yield
@@ -86,6 +97,7 @@ def root() -> dict[str, Any]:
             "xgboost": "/forecast/xgboost",
             "persistence": "/forecast/persistence",
             "all_models": "/forecast/all",
+            "history": "/history",
         },
     }
 
@@ -120,3 +132,4 @@ def readiness() -> JSONResponse:
 
 
 app.include_router(energy_router, prefix="/forecast")
+app.include_router(history_router)
