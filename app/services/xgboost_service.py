@@ -10,15 +10,16 @@ the same tree leaves and produced zero-width, meaningless intervals.)
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
-import xgboost
-from xgboost import XGBRegressor
 
 from app.services.base import BaseForecastService, growth_pct
 from app.services.features import build_training_frame, recursive_forecast
+
+if TYPE_CHECKING:  # pragma: no cover
+    from xgboost import XGBRegressor
 
 FEATURE_COLUMNS = [
     "year",
@@ -42,6 +43,20 @@ FEATURE_COLUMNS = [
 RANDOM_STATE = 42
 
 
+def _xgboost() -> Any:
+    """
+    Import XGBoost on first use.
+
+    Its native library can fail to load (e.g. a missing OpenMP runtime or an
+    application-control policy). Importing lazily keeps that failure inside
+    model loading, where it marks only this model as unavailable instead of
+    preventing the whole API from starting.
+    """
+    import xgboost  # pylint: disable=import-outside-toplevel
+
+    return xgboost
+
+
 class XGBoostForecastService(BaseForecastService):
     """XGBoost-based forecasting service for Germany energy data."""
 
@@ -53,11 +68,11 @@ class XGBoostForecastService(BaseForecastService):
         self.feature_names: list[str] = list(FEATURE_COLUMNS)
 
     def _library_versions(self) -> list[str]:
-        return [f"xgboost={xgboost.__version__}"]
+        return [f"xgboost={_xgboost().__version__}"]
 
     def _fit_model(self, history: pd.DataFrame) -> XGBRegressor:
         X, y = build_training_frame(history, self.feature_names)
-        model = XGBRegressor(
+        model = _xgboost().XGBRegressor(
             n_estimators=150,
             learning_rate=0.05,
             max_depth=6,
